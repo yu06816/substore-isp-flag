@@ -1,6 +1,6 @@
 # substore-isp-flag
 
-Sub-Store 操作脚本：查询节点入口 `server` 的归属并重命名节点。大陆入口显示「城市+运营商 + 落地地区代码」（如 `杭州电信 HK`）；非大陆入口（含港澳台及海外）只显示落地地区代码（如 `US`）。家宽 `🏠` 与倍率数字保留在名称末尾，重名节点在标记前从 1 开始编号。
+Sub-Store 操作脚本：查询节点入口 `server` 的归属并重命名节点。大陆入口通常显示「城市+运营商 + 落地地区代码」（如 `杭州电信 HK`）；百度云、anycast（Cloudflare/Akamai 等）或城市信息为空时只显示「运营商 + 落地代码」。非大陆入口（含港澳台及海外）只显示落地地区代码（如 `US`）。家宽 `🏠` 与倍率数字保留在名称末尾；仅本轮成功改名的重名节点编号，从 1 起，名称已被占用则顺延。
 
 ## 安装
 
@@ -8,10 +8,10 @@ Sub-Store 操作脚本：查询节点入口 `server` 的归属并重命名节点
 
 ## 查询方式
 
-- 默认使用 ip-api 批量端点（`POST /batch`，每批最多 100 个 IP），同一入口 IP 的节点先去重再查询。
-- `server` 是 IP 时直接批量查询；是域名时默认先用 DoH（AliDNS）解析成 IP，再批量查询。
-- DoH 失败会按 `retries` 重试；仍失败则保留原名、跳过该入口，不把域名交给明文 ip-api，失败结果也不写缓存。
-- `dns=false` 是显式关闭 DoH：域名直接交给 ip-api 单条端点，由境外线路解析。这会受 GeoDNS 影响（国内入口可能被判成境外），域名也会以明文 HTTP 发出。
+- 默认使用 ip-api 批量端点（`POST /batch`，每批最多 100 个 IP）；同一入口先去重。仅 `server` 为 IPv4 且 `batch=true` 时走批量，IPv6 或 `batch=false` 走单条。
+- `server` 是域名时默认先用 DoH（AliDNS）解析成 IP，再查询：默认批量，`batch=false` 时单条。
+- DoH 失败会按 `retries` 重试；仍失败则保留原名、跳过该入口，不把域名交给明文 ip-api，且不写缓存。ip-api 返回 `status=fail` 的查询失败结果会保留原名，最多缓存 60 秒。
+- `dns=false` 时关闭 DoH，域名以明文 HTTP 直接交给 ip-api 单条端点（受 GeoDNS 影响，国内入口可能被判成境外）；若同时设置 `api`，则走自定义模板。
 
 识别不出落地代码、查询失败或 DoH 失败时一律保留原名，不会改写成丢失落地信息的「城市+运营商」。
 
@@ -21,15 +21,16 @@ Sub-Store 操作脚本：查询节点入口 `server` 的归属并重命名节点
 
 ## 常用参数
 
-- `batch` / `batch_size`：是否用批量端点 / 每批 IP 数。
-- `dns` / `doh`：是否先用 DoH 解析域名 / DoH 端点。
-- `api`：自定义单条查询模板，设置后自动关闭批量与 DoH。
-- `timeout` / `retries` / `concurrency`：超时、失败重试、并发。
-- `cache_ttl`：查询结果缓存时长（秒）。
-- `region`：大陆入口是否带城市前缀；关闭后仍保留运营商。
-- `number` / `number_sep`：是否对重名编号 / 编号分隔符。
+- `batch`（默认 `true`）/ `batch_size`（默认 `100`）：是否用批量端点 / 每批 IP 数。
+- `dns`（默认 `true`）/ `doh`（默认 AliDNS）：是否先用 DoH 解析域名 / DoH 端点。
+- `api`（默认空）：自定义单条查询模板；设置后自动关闭批量与 DoH。
+- `timeout`（默认 `5000` ms）/ `retries`（默认 `1`）/ `concurrency`（默认 `5`）：超时、失败重试、并发。
+- `cache_ttl`（默认 `300` 秒）：查询结果缓存时长。
+- `region`（默认 `true`）：大陆入口是否带城市前缀；关闭后仍保留运营商。
+- `number`（默认 `true`）/ `number_sep`（默认空格）：是否对重名编号 / 编号分隔符。
 
 ## 注意
 
-- ip-api 免费端点只走明文 **HTTP**，节点服务器地址会以明文发送，且不允许商业用途。
+- 默认 `dns=true` 时，发给 ip-api 的是 DoH 解析后的入口 IP；`dns=false` 时（未设 `api`）才把域名以明文 HTTP 发给 ip-api。
+- ip-api 免费端点只走明文 **HTTP**，入口 IP（或 `dns=false` 时的域名）会以明文发送，且不允许商业用途。
 - 回归测试：`node test.mjs`（完全离线）。
