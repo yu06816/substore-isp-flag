@@ -19,8 +19,9 @@ const REGION_MAP = [
   { cc: 'TW', re: /台湾|台灣|\btaiwan\b|\btaipei\b|台北|新北|台中|台南|高雄|彰化|中华电信|中華電信|\bhinet\b|\bchunghwa\b/i, bare: true },
   { cc: 'CN', re: /中国(?!香港|澳门|台湾|臺灣)|大陆|內地|内地/i, bare: true },
   { cc: 'JP', re: /日本|东京|東京|大阪|埼玉|名古屋|\btokyo\b|\bosaka\b|\bjapan\b/i, bare: true },
-  { cc: 'KR', re: /韩国|韓國|南韩|首尔|首爾|\bkorea\b|\bseoul\b|한국/i, bare: true },
-  { cc: 'KP', re: /朝鲜|北韩|\bnorth[\s-]*korea\b/i },
+  // 注意：KP 必须排在 KR 之前，否则「North Korea」会被 KR 的 \bkorea\b 抢走
+  { cc: 'KP', re: /朝鲜|北韩|北朝鮮|\bnorth[\s-]*korea\b|\bdprk\b/i },
+  { cc: 'KR', re: /韩国|韓國|南韩|首尔|首爾|\bsouth[\s-]*korea\b|\bkorea\b|\bseoul\b|한국/i, bare: true },
   { cc: 'MN', re: /蒙古|\bmongolia\b/i },
 
   { cc: 'SG', re: /新加坡|狮城|獅城|\bsingapore\b/i, bare: true },
@@ -131,15 +132,40 @@ const REGION_MAP = [
 // 容易撞词的常见英文代码（如 NO=no, IT=it, IS=is, IN=in 等）
 const WORD_LIKE_CODES = new Set(['NO', 'IN', 'IT', 'IS', 'AT', 'BE', 'AM', 'LA', 'SA', 'CH', 'CO', 'PA', 'MY'])
 
+// 只收真实协议/技术/常用缩写歧义，避免误拦大批正常 ISO 编号（如 CO/AM/CR/PE 等照常识别）。
+// AS=ASN、CF=Cloudflare、CD=CDN、IO=I/O、WS=WebSocket、SS=Shadowsocks、IM=即时通讯、
+// SH=上海、GD=广东、SK=SK 电讯、ME/TO/DO/RE=英文词、TV/CC/FM/PM/AI/NA=媒体或缩写。
+const AMBIGUOUS_CODES = new Set([
+  'AS', 'CF', 'CD', 'IO', 'WS', 'SS', 'IM', 'SH', 'GD', 'SK',
+  'ME', 'TO', 'DO', 'RE', 'TV', 'CC', 'FM', 'PM', 'AI', 'NA',
+])
+
+// 本脚本生成的大陆名称尾部（城市+运营商），用于区分「杭州电信 CH」与「游戏加速 CH」
+const CN_ISP_TAIL_RE = /(?:电信|联通|移动|广电|铁通|教育网|鹏博士|移动网络)$/
+const HOME_RE = /家宽|家寬|家庭宽带|家庭寬帶/
+
+// 判断「FLAG 之前的那段」是否像一个入口名（城市 + 已知运营商/云厂商），
+// 用于区分本脚本生成的名称与「游戏加速 CH」这类普通名称（含百度云/腾讯云等非电信前缀）
+function looksGeneratedPrefix(prefix) {
+  const text = String(prefix || '').trim()
+  if (!text) return false
+  if (CN_ISP_TAIL_RE.test(text)) return true
+  for (const [rule] of CLOUD_RULES) if (rule.test(text)) return true
+  for (const [rule] of CN_ISP_RULES) if (rule.test(text)) return true
+  for (const [rule] of CARRIER_RULES) if (rule.test(text)) return true
+  return false
+}
+
 const CODE_RULES = (() => {
   const out = []
   for (const entry of REGION_MAP) {
     for (const code of entry.codes || [entry.cc]) {
-      if (WORD_LIKE_CODES.has(code)) continue
+      const wordLike = WORD_LIKE_CODES.has(code)
       out.push({
         cc: entry.cc,
-        numbered: new RegExp(`\\b${code}[-_ ]?\\d{1,3}\\b`, 'i'),
-        bare: entry.bare ? new RegExp(`\\b${code}\\b`) : null,
+        // 易撞词代码只认「大写+编号」（NO1/IT2/CH3），且大小写敏感，避免 no.1 / in2 误判
+        numbered: new RegExp(`\\b${code}[-_ ]?\\d{1,3}\\b`, wordLike ? '' : 'i'),
+        bare: entry.bare && !wordLike ? new RegExp(`\\b${code}\\b`) : null,
       })
     }
   }
@@ -229,11 +255,13 @@ const CLOUD_RULES = [
   [/美橙互联|\bcndns\b/i, '美橙互联'],
   [/华夏名网|\bsudu\.cn\b/i, '华夏名网'],
   [/数据思维|\bdata[\s-]*think\b/i, '数据思维'],
-  [/江苏无锡IDC|\bwuxi\b/i, '无锡IDC'],
+  // 只认「无锡 IDC/机房」这类明确机房名，避免 ISP 里的地名（Wuxi）被当成云厂商
+  [/江苏无锡IDC|无锡IDC|无锡机房|\bwuxi[\s-]*(?:idc|dc)\b/i, '无锡IDC'],
   [/北京卓望|\bzhuowang\b/i, '卓望'],
   [/云硕|\byunshuo\b/i, '云硕'],
   [/蓝队云|\blandui\b/i, '蓝队云'],
-  [/云南蓝队|\byunnan\b/i, '蓝队云'],
+  // 只认「云南蓝队」品牌名，避免 ISP 里的地名（Yunnan）被当成蓝队云
+  [/云南蓝队|\byunnan[\s-]*landui\b/i, '蓝队云'],
   [/浩瀚云|\bhaohan\b/i, '浩瀚云'],
   [/共享云|\bgongxiang\b/i, '共享云'],
   // 国际主流 VPS / 云
@@ -820,6 +848,11 @@ const IPAPI_BATCH_URL = 'http://ip-api.com/batch'
 const IPAPI_SINGLE_URL = 'http://ip-api.com/json/{{server}}'
 const DOH_DEFAULT_URL = 'https://dns.alidns.com/resolve'
 const USER_AGENT = 'Sub-Store-Entrance-ISP-Checker/3.0'
+// 429 / 配额退避预算：整次 operator 共享累计上限，避免脚本长时间挂起
+const MAX_429_RETRIES = 2 // 单个请求最多重试次数
+const MAX_429_TOTAL_RETRIES = 4 // 整轮最多 429 重试次数
+const MAX_429_WAIT_MS = 90000 // 整轮累计等待上限
+const MAX_429_TTL_SECONDS = 60 // 恢复 TTL 超过此值直接放弃（不截短、不提前重试）
 
 // ==========================================
 // 3. 核心主入口 operator
@@ -849,8 +882,11 @@ async function operator(proxies = [], targetPlatform, context) {
 
   const cacheEnabled = bool(args.cache, true) && !!cache
   const cacheTtl = int(args.cache_ttl, 300, 60, 2592000) * 1000
+  // 每轮只把改动过的 body/DNS 汇总成一条记录写一次，避免 scriptResourceCache 写放大
+  const cacheStore = createCacheStore(cache, cacheEnabled)
+  const bodyKeyOf = target => bodyCacheKey(target, { batchEnabled, customApi, lang, dnsEnabled, dohUrl })
 
-  const stats = { total: proxies.length, renamed: 0, cached: 0, failed: 0, requests: 0, dns: 0 }
+  const stats = { total: proxies.length, renamed: 0, cached: 0, failed: 0, unknown: 0, requests: 0, dns: 0 }
   const nameParts = new Map()
 
   // 1. 过滤与识别目标节点
@@ -860,8 +896,15 @@ async function operator(proxies = [], targetPlatform, context) {
     const originalName = String(proxy.name)
     if (INFO_NODE_RE.test(originalName)) continue
     const flag = regionCode(regionFlag(originalName, emojiFallback))
-    if (!flag && keepOriginal) continue
+    if (!flag) {
+      // 识别不出落地代码时保留原名：绝不改写成「城市+运营商」这种丢掉落地的名字
+      stats.unknown++
+      continue
+    }
     targets.push({ proxy, originalName, flag })
+  }
+  if (stats.unknown && !keepOriginal) {
+    $.info(`[识别] ${stats.unknown} 个节点无法识别落地代码，保留原名（不丢落地信息）`)
   }
 
   // 2. 清洗目标地址并检查缓存
@@ -875,7 +918,7 @@ async function operator(proxies = [], targetPlatform, context) {
   }
 
   for (const target of queryOf.keys()) {
-    const hit = cacheEnabled ? cache.get(bodyCacheKey(target, batchEnabled, customApi, lang)) : null
+    const hit = cacheStore.enabled ? cacheStore.get(bodyKeyOf(target)) : null
     if (hit && typeof hit === 'object') {
       queryOf.set(target, hit)
       stats.cached++
@@ -886,6 +929,8 @@ async function operator(proxies = [], targetPlatform, context) {
 
   // 3. DNS 解析与批量/单条网络查询
   const limiter = makeLimiter(rateLimit, ms => $.wait(ms))
+  // 整轮共享的 429 预算：等待时间与重试次数都算在同一个池子里
+  const rateState = { waitMs: 0, retries: 0, exhausted: false }
   const pendingList = [...pending.keys()]
 
   if (pendingList.length) {
@@ -899,7 +944,8 @@ async function operator(proxies = [], targetPlatform, context) {
             const ip = await resolveDoh(domain)
             if (ip) resolvedIp.set(domain, ip)
           } catch (error) {
-            $.error(`[DNS] ${domain} 解析失败: ${msg(error)}`)
+            // DoH 失败绝不把域名交给明文 ip-api 单条端点：境外解析会把国内入口判成境外
+            $.error(`[DNS] ${domain} 解析失败，跳过该入口（不发明文单条查询）: ${msg(error)}`)
           }
         })
       }
@@ -907,12 +953,16 @@ async function operator(proxies = [], targetPlatform, context) {
 
     const queryTargetOf = new Map()
     for (const server of pendingList) {
-      queryTargetOf.set(server, isIP(server) ? server : resolvedIp.get(server) || server)
+      if (isIP(server)) queryTargetOf.set(server, server)
+      else if (resolvedIp.has(server)) queryTargetOf.set(server, resolvedIp.get(server))
+      else if (!dnsEnabled) queryTargetOf.set(server, server)
+      // dns=true 但 DoH 没解析出 IP：不查询（避免明文泄露域名 + 缓存污染）
     }
 
     const batchServers = []
     const singleServers = []
     for (const server of pendingList) {
+      if (!queryTargetOf.has(server)) continue
       if (batchEnabled && isIPv4(queryTargetOf.get(server))) batchServers.push(server)
       else singleServers.push(server)
     }
@@ -938,14 +988,20 @@ async function operator(proxies = [], targetPlatform, context) {
 
     // 单条端点
     if (singleServers.length) {
-      if (batchEnabled) {
-        $.info(`[查询] ${singleServers.length} 个域名入口未解析出 IP，改用单条端点（由 ip-api 服务端解析）`)
-      } else {
-        $.info(`[查询] 单条端点 ${singleServers.length} 个目标（限流 ${rateLimit}/分钟）`)
+      const fallbackDomains = singleServers.filter(server => !isIP(queryTargetOf.get(server))).length
+      if (fallbackDomains) {
+        $.info(`[查询] ${fallbackDomains} 个域名入口因关闭 DoH 交给 ip-api 单条端点解析，结果不写缓存`)
+      }
+      if (singleServers.length > fallbackDomains) {
+        $.info(`[查询] 单条端点 ${singleServers.length - fallbackDomains} 个目标（限流 ${rateLimit}/分钟）`)
       }
       await pool(singleServers, batchEnabled ? Math.min(concurrency, 3) : concurrency, async server => {
+        const target = queryTargetOf.get(server)
+        // 批量模式下的单条查询只是兜底（域名会被境外 GeoDNS 解析），不写缓存；
+        // 单条/自定义 api 模式本身就是配置来源，域名结果照常缓存
+        const cacheable = isIP(target) || !batchEnabled
         try {
-          storeBody(server, await querySingle(queryTargetOf.get(server)))
+          storeBody(server, await querySingle(target), { cache: cacheable })
         } catch (error) {
           $.error(`[查询] ${server} 失败: ${msg(error)}`)
         }
@@ -980,8 +1036,8 @@ async function operator(proxies = [], targetPlatform, context) {
     const base = mainland ? entranceName : item.flag
     if (!base) continue
 
-    const suffix = originalMarkers(item.originalName, base, numberSep) ||
-      originalMarkers(item.originalName, entranceName, numberSep)
+    const suffix = originalMarkers(item.originalName, base, numberSep, item.flag) ||
+      originalMarkers(item.originalName, entranceName, numberSep, item.flag)
     const name = suffix ? `${base} ${suffix}` : base
 
     item.proxy.name = name
@@ -995,48 +1051,63 @@ async function operator(proxies = [], targetPlatform, context) {
   if (numberEnabled) numberDuplicates(proxies, numberSep, nameParts)
 
   $.info(
-    `[汇总] 节点 ${stats.total} / 改名 ${stats.renamed} / 命中缓存 ${stats.cached} / 查询失败 ${stats.failed} / DoH ${stats.dns} / HTTP 请求 ${stats.requests}`
+    `[汇总] 节点 ${stats.total} / 改名 ${stats.renamed} / 命中缓存 ${stats.cached} / 查询失败 ${stats.failed} / DoH ${stats.dns} / HTTP 请求 ${stats.requests}` +
+      (stats.unknown ? ` / 无落地码保留原名 ${stats.unknown}` : '')
   )
+
+  // 6. 本轮所有 body/DNS 变更汇总成一次缓存写入（scriptResourceCache 单 key set）
+  cacheStore.flush()
 
   return proxies
 
   // ------------------------------------------
   // 辅助上下文函数
   // ------------------------------------------
-  function storeBody(target, body) {
+  function storeBody(target, body, options = {}) {
     if (!body || typeof body !== 'object') return
     queryOf.set(target, body)
-    if (!cacheEnabled) return
-    const ttl = body.status === 'fail' ? Math.min(cacheTtl, 600000) : cacheTtl
-    cache.set(bodyCacheKey(target, batchEnabled, customApi, lang), body, ttl)
+    if (!cacheStore.enabled || options.cache === false) return
+    const ttl = body.status === 'fail' ? Math.min(cacheTtl, 60000) : cacheTtl
+    cacheStore.set(bodyKeyOf(target), body, ttl)
   }
 
   async function resolveDoh(domain) {
     const key = `isp-flag:doh:${hash(dohUrl)}:${domain}`
-    if (cacheEnabled) {
-      const hit = cache.get(key)
-      if (typeof hit === 'string') return hit || null
-    }
+    const cached = cacheStore.get(key)
+    if (typeof cached === 'string' && cached) return cached
     const url = `${dohUrl}${dohUrl.includes('?') ? '&' : '?'}name=${encodeURIComponent(domain)}&type=A`
-    const res = await $.http.get({ url, timeout, headers: { 'user-agent': USER_AGENT, accept: 'application/dns-json' } })
-    stats.dns++
-    const data = parseJson(res)
-    const answers = data && Array.isArray(data.Answer) ? data.Answer : []
-    const ips = []
-    for (const answer of answers) {
-      const value = String(answer && answer.data != null ? answer.data : '')
-      if (isIPv4(value)) ips.push(value)
+    const attempts = Math.max(1, retries + 1)
+    let lastError
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      if (attempt > 0) await $.wait(300 * attempt)
+      try {
+        const res = await $.http.get({ url, timeout, headers: { 'user-agent': USER_AGENT, accept: 'application/dns-json' } })
+        stats.dns++
+        const status = Number(res?.statusCode ?? res?.status ?? 0)
+        if (status && (status < 200 || status >= 300)) throw new Error(`HTTP ${status}`)
+        const data = parseJson(res)
+        if (!data || typeof data !== 'object') throw new Error('DoH 返回内容不是 JSON')
+        const answers = Array.isArray(data.Answer) ? data.Answer : []
+        const ips = []
+        for (const answer of answers) {
+          const value = String(answer && answer.data != null ? answer.data : '')
+          if (isIPv4(value)) ips.push(value)
+        }
+        if (!ips.length) throw new Error(`DoH 无 A 记录（Status=${data.Status === undefined ? '?' : data.Status}）`)
+        ips.sort(compareIPv4)
+        const ip = ips[0]
+        // 与上次缓存不一致时提示入口 IP 漂移
+        if (typeof cached === 'string' && cached && cached !== ip) {
+          $.info(`[DNS] ${domain} 入口 IP 漂移: ${cached} -> ${ip}`)
+        }
+        cacheStore.set(key, ip, cacheTtl)
+        return ip
+      } catch (error) {
+        lastError = error
+      }
     }
-    ips.sort(compareIPv4)
-    const ip = ips[0] || ''
-    // 与上次缓存不一致时提示入口 IP 漂移
-    if (ip && cacheEnabled) {
-      const prev = cache.get(key)
-      if (typeof prev === 'string' && prev && prev !== ip) $.info(`[DNS] ${domain} 入口 IP 漂移: ${prev} -> ${ip}`)
-    }
-    // 成功缓存设定时长，失败仅缓存 10 秒防抖动
-    if (cacheEnabled) cache.set(key, ip, ip ? cacheTtl : 10000)
-    return ip || null
+    // 失败不写缓存（避免负缓存放大写入，也让下一轮能重新解析）
+    throw lastError || new Error('DoH 解析失败')
   }
 
   async function queryBatch(ips) {
@@ -1068,8 +1139,13 @@ async function operator(proxies = [], targetPlatform, context) {
 
   async function request(method, options) {
     let attempt = 0
+    let rateLimited = 0
     for (;;) {
+      // 配额恢复时间过长时已标记 exhausted：后续请求立刻失败，不再重复等待
+      if (rateState.exhausted) throw new Error('ip-api 配额已用尽，本轮跳过该请求')
       await limiter.acquire()
+      // acquire 可能等待过惩罚时间，期间其它并发请求可能已判定配额耗尽
+      if (rateState.exhausted) throw new Error('ip-api 配额已用尽，本轮跳过该请求')
       let res
       stats.requests++
       try {
@@ -1088,18 +1164,54 @@ async function operator(proxies = [], targetPlatform, context) {
       const status = Number(res?.statusCode ?? res?.status ?? 0)
       const ttl = Number(header(res, 'x-ttl'))
       const remaining = Number(header(res, 'x-rl'))
-      if (Number.isFinite(remaining) && remaining <= 0 && Number.isFinite(ttl) && ttl > 0) {
-        limiter.penalize(ttl + 1)
-        $.info(`[限流] 配额用尽，暂停 ${ttl + 1}s`)
-      }
+      const ttlSeconds = Number.isFinite(ttl) && ttl > 0 ? ttl : 0
+      const quotaEmpty = Number.isFinite(remaining) && remaining <= 0 && ttlSeconds > 0
       if (status === 429) {
-        const wait = Number.isFinite(ttl) && ttl > 0 ? ttl + 1 : 60
-        limiter.penalize(wait)
-        if (attempt++ < retries + 2) {
-          $.info(`[限流] 收到 429，等待 ${wait}s 后重试`)
+        // 恢复 TTL 过长：直接终止本轮，不截短 TTL 提前重试，也不让其它节点继续等
+        if (ttlSeconds > MAX_429_TTL_SECONDS) {
+          rateState.exhausted = true
+          $.error(`[限流] ip-api 配额需 ${ttlSeconds}s 恢复，终止本轮剩余查询`)
+          throw new Error(`429 配额恢复需 ${ttlSeconds}s`)
+        }
+        // 429 单独计数：单请求与整轮都有硬上限，等待时间记在整轮共享预算里
+        const waitMs = (ttlSeconds ? ttlSeconds + 1 : 60) * 1000
+        rateLimited++
+        const allowed =
+          rateLimited <= MAX_429_RETRIES &&
+          rateState.retries < MAX_429_TOTAL_RETRIES &&
+          rateState.waitMs + waitMs <= MAX_429_WAIT_MS
+        if (allowed) {
+          rateState.retries++
+          rateState.waitMs += waitMs
+          limiter.penalize(waitMs / 1000)
+          $.info(
+            `[限流] 收到 429，等待 ${waitMs / 1000}s 后重试（本轮剩余预算 ${Math.round((MAX_429_WAIT_MS - rateState.waitMs) / 1000)}s）`
+          )
           continue
         }
-        throw new Error('429 请求过于频繁')
+        rateState.exhausted = true
+        throw new Error('429 请求过于频繁，本轮等待预算已用尽')
+      }
+      // HTTP 200 但余量为 0：短 TTL 暂停后重试；长 TTL 保留当前成功结果并停止后续查询
+      if (quotaEmpty) {
+        if (ttlSeconds > MAX_429_TTL_SECONDS) {
+          rateState.exhausted = true
+          $.error(`[限流] ip-api 配额需 ${ttlSeconds}s 恢复，终止本轮剩余查询`)
+        } else {
+          const waitMs = (ttlSeconds + 1) * 1000
+          rateLimited++
+          const allowed =
+            rateLimited <= MAX_429_RETRIES &&
+            rateState.retries < MAX_429_TOTAL_RETRIES &&
+            rateState.waitMs + waitMs <= MAX_429_WAIT_MS
+          if (allowed) {
+            rateState.retries++
+            rateState.waitMs += waitMs
+            limiter.penalize(waitMs / 1000)
+            $.info(`[限流] 配额用尽，暂停 ${ttlSeconds + 1}s 后重试`)
+            continue
+          }
+        }
       }
       if (status && (status < 200 || status >= 300)) {
         if (attempt++ < retries) {
@@ -1131,9 +1243,13 @@ async function operator(proxies = [], targetPlatform, context) {
 // ==========================================
 // 4. 辅助函数：分类、解析与格式化
 // ==========================================
-function bodyCacheKey(target, batchEnabled, customApi, lang) {
-  const ident = batchEnabled ? `batch:${IPAPI_BATCH_URL}:${lang}` : `single:${customApi || IPAPI_SINGLE_URL}:${lang}`
-  return `isp-flag:v3:${hash(ident)}:${target}`
+function bodyCacheKey(target, options = {}) {
+  const { batchEnabled = true, customApi = '', lang = 'zh-CN', dnsEnabled = false, dohUrl = '' } = options
+  // v4：按真实来源（批量 / 单条 / 自定义 api）与 DNS 策略隔离；同时换版本号，
+  // 让旧版 v3 里可能是「单条兜底」写下的境外解析域名键彻底失效
+  const source = batchEnabled ? `batch:${IPAPI_BATCH_URL}` : `single:${customApi || IPAPI_SINGLE_URL}`
+  const dns = dnsEnabled ? `doh:${hash(dohUrl)}` : 'dns:off'
+  return `isp-flag:v4:${hash(`${source}:${lang}:${dns}`)}:${target}`
 }
 
 function regionPrefix(info, provider, regionEnabled) {
@@ -1158,6 +1274,8 @@ function regionPrefix(info, provider, regionEnabled) {
 function classifyProvider(info) {
   const text = [info.isp, info.org, info.as, info.asname].filter(Boolean).join(' ')
   if (text) {
+    // 云厂商优先（China Mobile Cloud / 腾讯 + 骨干 ISP 仍要保留云标签）；
+    // 地名类云规则已收紧，不会再把「中国电信云南」判成蓝队云
     for (const [rule, name] of CLOUD_RULES) if (rule.test(text)) return name
     for (const [rule, name] of CN_ISP_RULES) if (rule.test(text)) return name
     for (const [rule, name] of CARRIER_RULES) if (rule.test(text)) return name
@@ -1170,39 +1288,71 @@ function classifyProvider(info) {
 }
 
 function regionFlag(name, emojiFallback = true) {
-  // 关键词最优先：可纠正错旗和覆盖尾部无关短码 (如「美国 洛杉矶 CF」)
-  for (const entry of REGION_MAP) if (entry.re.test(name)) return ccFlag(entry.cc)
-  // 识别本脚本生成的压缩格式 (兼容大写、小写、历史 H 与 🏠)
-  const compact = name.match(/(?:^| )([a-zA-Z]{2})(?:[-_ ]\d+)?(?: (?:🏠|[Hh]))?(?: \d+(?:\.\d+)?)?$/)
+  const text = String(name || '')
+  // 关键词优先：可纠正错旗和覆盖尾部无关短码 (如「美国 洛杉矶 CF」)
+  // CN 例外：关键词只做最后兜底，否则「中国电信 US01」「🇯🇵 中国电信」会被判成 CN
+  for (const entry of REGION_MAP) {
+    if (entry.cc === 'CN') continue
+    if (entry.re.test(text)) return ccFlag(entry.cc)
+  }
+
+  // 识别本脚本生成的压缩格式（兼容历史的小写代码，如「杭州电信 hk」「is H 0.2」）
+  const compact = text.match(/(?:^| )([A-Za-z]{2})(?:[-_ ]\d{1,3})?(?: (🏠|[Hh]))?(?: \d+(?:\.\d+)?)?$/)
   if (compact) {
-    const code = compact[1].toUpperCase() === 'UK' ? 'GB' : compact[1].toUpperCase()
-    if (COUNTRY_CODES.has(code) && !(compact.index > 0 && WORD_LIKE_CODES.has(code) && compact[1] === code)) {
+    const token = compact[1]
+    const upper = token.toUpperCase()
+    const code = upper === 'UK' ? 'GB' : upper
+    const prefix = compact.index > 0 ? text.slice(0, compact.index).trim() : ''
+    // 只有「城市/运营商 + FLAG」这种本脚本生成的名称才算 generated（百度云/腾讯云等也算）
+    const generated = !!prefix && looksGeneratedPrefix(prefix)
+    // 整个名字就是一个两位代码（历史小写 compact 如「hk」）
+    const whole = !prefix && text.trim().length === 2
+    // 显式旧格式标记（H / 🏠）足以证明是历史紧凑名，允许小写代码与易撞词（is H 0.2）
+    const explicit = !!compact[2]
+    const upperCase = token === upper
+    if (
+      COUNTRY_CODES.has(code) &&
+      !AMBIGUOUS_CODES.has(code) &&
+      (!WORD_LIKE_CODES.has(code) || generated || explicit) &&
+      (upperCase || generated || whole || explicit)
+    ) {
       return ccFlag(code)
     }
   }
-  for (const rule of CODE_RULES) if (rule.bare && rule.bare.test(name)) return ccFlag(rule.cc)
-  for (const rule of CODE_RULES) if (rule.numbered.test(name)) return ccFlag(rule.cc)
 
-  const uncommon = name.match(/\b([A-Z]{2})(?:[-_ ]?\d{1,3})?\b/g) || []
+  for (const rule of CODE_RULES) if (rule.bare && rule.bare.test(text)) return ccFlag(rule.cc)
+  for (const rule of CODE_RULES) if (rule.numbered.test(text)) return ccFlag(rule.cc)
+
+  // 冷门地区：只认「大写代码 + 编号」（如 BZ01 / SC2），排除 CF/IO/SS 等英文/技术缩写撞码
+  const uncommon = text.match(/\b([A-Z]{2})[-_ ]?\d{1,3}\b/g) || []
   for (const token of uncommon) {
     const code = token.slice(0, 2)
-    if (COUNTRY_CODES.has(code) && !REGION_MAP.some(entry => entry.cc === code) && !WORD_LIKE_CODES.has(code)) {
-      return ccFlag(code)
-    }
+    if (!COUNTRY_CODES.has(code) || WORD_LIKE_CODES.has(code) || AMBIGUOUS_CODES.has(code)) continue
+    if (REGION_MAP.some(entry => entry.cc === code || (entry.codes || []).includes(code))) continue
+    return ccFlag(code)
   }
-  // 兜底：小写短码 (如域名中的 hk/us 子域)
-  const lowerTokens = name.match(/(?:^|[^a-zA-Z])([a-z]{2})(?:\d{1,3})?(?=$|[^a-zA-Z])/g) || []
+
+  // 兜底：小写短码只认「紧跟在中文后面的独立 token」（杭州电信 hk 家宽）或「域名标签」
+  // （hk.example.com / us1.node.com）。不扫普通英文文本，否则 Casa de Campo 的 de、go to us 的 us 会误判
+  const lowerTokens = []
+  const cjkRe = /[\u3400-\u9fff]\s+([a-z]{2})\d{0,3}(?=$|[^a-zA-Z])/g
+  for (let m; (m = cjkRe.exec(text)); ) lowerTokens.push(m[1])
+  // 域名标签分支只对「完整域名形状」生效（含点、无空格），否则 de la Cruz 开头的 de 会成德国
+  if (/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(text.trim())) {
+    lowerTokens.push(...(text.match(/(?:^|\.)([a-z]{2})\d{0,3}(?=$|[^a-zA-Z])/g) || []))
+  }
   for (const token of lowerTokens) {
-    const code = token.replace(/[^a-z]/g, '').toUpperCase()
-    // 小写短码只认非易撞词的代码（域名兜底，如 hk.example.com）
-    if (COUNTRY_CODES.has(code) && !WORD_LIKE_CODES.has(code)) {
-      return ccFlag(code)
-    }
+    const code = token.replace(/[^a-z]/g, '').slice(0, 2).toUpperCase()
+    if (!COUNTRY_CODES.has(code) || WORD_LIKE_CODES.has(code) || AMBIGUOUS_CODES.has(code)) continue
+    return ccFlag(code)
   }
   if (emojiFallback) {
-    const matched = name.match(FLAG_EMOJI_RE)
+    const matched = text.match(FLAG_EMOJI_RE)
     if (matched) return matched[0]
   }
+  // CN 关键词最后兜底（「大陆」「内地」「中国(不含港澳台)」）
+  const cn = REGION_MAP.find(entry => entry.cc === 'CN')
+  if (cn && cn.re.test(text)) return ccFlag(cn.cc)
   return ''
 }
 
@@ -1212,21 +1362,73 @@ function regionCode(flag) {
   return cc === 'GB' ? 'UK' : cc
 }
 
-function originalMarkers(name, base, separator) {
-  const escape = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+function originalMarkers(name, base, separator, flag) {
+  const escape = escapeRe
   const numeric = '\\d+(?:\\.\\d+)?'
 
-  // 识别历史输出 (支持 🏠、H/h、倍率)
+  // 1) 与新 base 完全一致的历史输出（含编号 / 🏠 / 倍率）
   const previous = name.match(new RegExp(`^${escape(base)}(?:${escape(separator)}\\d+)? ((?:🏠|[Hh])(?: ${numeric})?|${numeric})$`, 'i'))
   if (previous) {
     return previous[1].replace(/^[hH]/, '🏠')
   }
 
-  const home = /家宽|家寬|家庭宽带|家庭寬帶/.test(name) || name.includes('🏠')
-  const rate = name.match(/(?:倍率\s*[:：=]?\s*\d+(?:\.\d+)?(?:\s*(?:倍|[xX×]))?(?![\d.a-zA-Z])|(?:^|[^\d.a-zA-Z])(?:\d+(?:\.\d+)?\s*(?:倍|[xX×])|[xX×]\s*\d+(?:\.\d+)?)(?![\d.a-zA-Z]))/)
-  const multiplier = rate ? rate[0].match(/\d+(?:\.\d+)?/)[0] : ''
+  // 2) 入口城市/地区变了：旧名字结尾仍是「地区代码 + 编号 + 🏠 + 倍率」，
+  //    不依赖新 base，据此保留家宽与倍率（尾码必须与本次识别出的落地码一致）
+  const tail = parseGeneratedTail(name, flag, separator)
+  if (tail) return [tail.home ? '🏠' : '', tail.multiplier].filter(Boolean).join(' ')
+
+  const home = HOME_RE.test(name) || name.includes('🏠')
+  const multiplier = extractMultiplier(name)
 
   return [home ? '🏠' : '', multiplier].filter(Boolean).join(' ')
+}
+
+// 解析本脚本生成名称的结尾「<CODE> [编号] [🏠|H] [倍率]」，返回 { home, multiplier }。
+// 只认尾码与本次落地码一致的写法，避免把无关原名里的尾数/小数当成倍率。
+function parseGeneratedTail(name, flag, separator = ' ') {
+  const text = String(name || '')
+  const expected = String(flag || '').toUpperCase()
+  if (!expected) return null
+  const want = expected === 'UK' ? 'GB' : expected
+  const index = `(?:${escapeRe(separator)}\\d{1,3})?`
+  const matchTail = pattern => {
+    const found = text.match(new RegExp(`(?:^| )([A-Za-z]{2})${index} ${pattern}$`))
+    if (!found) return null
+    const code = found[1].toUpperCase()
+    return (code === 'UK' ? 'GB' : code) === want ? found : null
+  }
+  // 带 🏠：倍率可有可无（整数或小数）
+  const withHome = matchTail('(?:🏠|[Hh])(?: (\\d+(?:\\.\\d+)?))?')
+  if (withHome) return { home: true, multiplier: withHome[2] || '' }
+  // 不带 🏠：小数倍率（HK 0.2 / HK 1 0.5）或「编号 + 整数倍率」（JP 1 2），
+  // 已生成格式里尾数本身就是标记，保留不会错（单编号时与原名等价）
+  const decimal = matchTail('(\\d+\\.\\d+)')
+  if (decimal) return { home: false, multiplier: decimal[2] }
+  const integer = matchTail('(\\d{1,3})')
+  if (integer) return { home: false, multiplier: integer[2] }
+  return null
+}
+
+// 从原节点名里提取倍率数字（完整保留小数位）。顺序从明确到模糊，避免错取带宽/编号。
+function extractMultiplier(name) {
+  const text = String(name || '')
+  const patterns = [
+    // 倍率: 1.5 / 倍率：0.2倍
+    /倍率\s*[:：=]?\s*(\d+(?:\.\d+)?)(?![.\d])/,
+    // 0.5倍 / 2x / 1.0X
+    /(?:^|[^0-9A-Za-z.])(\d+(?:\.\d+)?)\s*(?:倍|[xX×])(?![0-9A-Za-z.])/,
+    // ×0.5 / x2
+    /(?:^|[^0-9A-Za-z.])[xX×]\s*(\d+(?:\.\d+)?)(?![0-9A-Za-z.])/,
+    // 本脚本自己的输出格式「🏠 0.5」「H 0.5」：没有“倍/x”后缀时也能还原，避免更新丢倍率
+    /(?:🏠|(?:^|\s)[Hh])\s*(\d+(?:\.\d+)?)(?![0-9A-Za-z.])/,
+    // 家宽标记后直接跟的小数（家宽 0.5）：明确属于家宽倍率，不是无关尾数
+    /(?:家宽|家寬|家庭宽带|家庭寬帶)\s*(\d+\.\d+)(?![0-9A-Za-z.])/,
+  ]
+  for (const pattern of patterns) {
+    const matched = text.match(pattern)
+    if (matched) return matched[1]
+  }
+  return ''
 }
 
 function numberDuplicates(proxies, separator, nameParts = new Map()) {
@@ -1278,6 +1480,84 @@ function cleanServer(target) {
   return str.replace(/:\d+$/, '')
 }
 
+// ==========================================
+// 缓存聚合写入
+// ------------------------------------------
+// scriptResourceCache 只能按单 key set，逐条 set 会写放大（尤其每轮几百个 body/DNS）。
+// 这里把本轮所有变更先放内存，结束时汇总成一条 journal 记录写一次；
+// 读取顺序：本轮内存 -> journal 记录 -> 旧版按 key 单独写入的缓存（保持兼容）。
+// ==========================================
+const CACHE_JOURNAL_KEY = 'isp-flag:v4:journal'
+const CACHE_MAX_ENTRIES = 3000
+
+function createCacheStore(cache, enabled) {
+  const pending = new Map()
+  let journal = null
+  let loaded = false
+
+  const load = () => {
+    if (loaded) return journal
+    loaded = true
+    let raw
+    try {
+      raw = cache.get(CACHE_JOURNAL_KEY)
+    } catch (_) {
+      raw = null
+    }
+    journal = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
+    return journal
+  }
+
+  return {
+    enabled,
+    get(key) {
+      if (!enabled) return undefined
+      const now = Date.now()
+      const queued = pending.get(key)
+      if (queued && queued.exp > now) return queued.value
+      const stored = load()[key]
+      if (stored && typeof stored === 'object' && Number(stored.exp) > now) return stored.value
+      // 兼容旧版本逐 key 写入的缓存
+      let legacy
+      try {
+        legacy = cache.get(key)
+      } catch (_) {
+        legacy = undefined
+      }
+      return legacy === undefined || legacy === null ? undefined : legacy
+    },
+    set(key, value, ttl) {
+      if (!enabled) return
+      pending.set(key, { value, exp: Date.now() + Math.max(1000, Number(ttl) || 0) })
+    },
+    flush() {
+      if (!enabled || !pending.size) return
+      const now = Date.now()
+      const merged = { ...load() }
+      let maxTtl = 0
+      for (const [key, item] of pending) {
+        merged[key] = item
+        maxTtl = Math.max(maxTtl, item.exp - now)
+      }
+      pending.clear()
+      for (const key of Object.keys(merged)) {
+        const item = merged[key]
+        if (!item || typeof item !== 'object' || !(Number(item.exp) > now)) delete merged[key]
+      }
+      const keys = Object.keys(merged)
+      if (keys.length > CACHE_MAX_ENTRIES) {
+        keys.sort((a, b) => merged[a].exp - merged[b].exp)
+        for (const key of keys.slice(0, keys.length - CACHE_MAX_ENTRIES)) delete merged[key]
+      }
+      try {
+        cache.set(CACHE_JOURNAL_KEY, merged, Math.max(maxTtl, 60000))
+      } catch (_) {
+        // 缓存不可写不影响本次改名结果
+      }
+    },
+  }
+}
+
 function makeLimiter(perMinute, wait) {
   const stamps = []
   let penaltyUntil = 0
@@ -1325,7 +1605,8 @@ function header(res, key) {
 }
 
 function chunk(list, size) {
-  const out = []
+  // 用入参数组的空切片初始化，保持与入参同一数组 realm（纯函数，不依赖外部构造器）
+  const out = list.slice(0, 0)
   for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size))
   return out
 }
@@ -1385,4 +1666,8 @@ function hash(input) {
 
 function msg(error) {
   return error?.message || String(error)
+}
+
+function escapeRe(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
