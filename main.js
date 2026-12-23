@@ -299,10 +299,10 @@ const IPAPI_FIELDS = 'status,message,query,country,countryCode,city,regionName,i
 const IPAPI_BATCH_URL = 'http://ip-api.com/batch'
 const IPAPI_SINGLE_URL = 'http://ip-api.com/json/{{server}}'
 const DOH_DEFAULT_URL = 'https://dns.alidns.com/resolve'
-// 容器环境可用的两个备用 DoH：自建 DoH（仅 RFC8484 wireformat）+ 公共 JSON DoH
+// 容器环境可用的两个公共备用 DoH（自动并发回退，不依赖自建服务）
 const DOH_FALLBACK_URLS = [
-  'https://e6668167.new.tg/dns-query',
   'https://doh.seby.io/dns-query',
+  'https://doh.li/dns-query',
 ]
 // 备用 HTTP DNS（DNSPod）：DoH 全部不可用或遇到分线解析无 A 记录时兜底
 const DNS_HTTP_FALLBACK_URL = 'http://119.29.29.29/d?type=A&dn={{domain}}'
