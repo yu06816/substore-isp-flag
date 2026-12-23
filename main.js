@@ -182,13 +182,13 @@ const ANYCAST_RE = /\bcloudflare\b|\bakamai\b|\bfastly\b|\bcloudfront\b|\bg-?cor
 // 2. 云厂商与运营商规则
 // ==========================================
 const CLOUD_RULES = [
+  // 个人版：只保留国内主要云/IDC、常见海外大云、主要 Anycast/转接短名；其余回退原始 isp/org
   [/\bamazon[\s-]*web[\s-]*services\b|\bamazon[\s-]*technologies\b|\bamazon\b|\baws\b/i, 'AWS'],
   [/\bmicrosoft[\s-]*azure\b|\bazure\b|\bmicrosoft\b/i, 'Azure'],
   [/\bgoogle[\s-]*fiber\b/i, 'Google Fiber'],
   [/\bgoogle[\s-]*cloud\b|\bgoogle\b/i, 'Google Cloud'],
   [/\boracle\b/i, 'Oracle Cloud'],
   [/阿里云|阿里巴巴|\balibaba\b|\baliyun\b|\balicloud\b/i, '阿里云'],
-  // 彻底收口腾讯云及其常见历史机房 (如安慧桥/AS45090 等)
   [/腾讯云|腾讯|\btencent\b|\bqcloud\b|安慧桥|\banhuiqiao\b|\bas45090\b/i, '腾讯云'],
   [/华为云|华为|\bhuawei\b|\bhuaweicloud\b/i, '华为云'],
   [/百度|\bbaidu\b|\bbaidubce\b/i, '百度云'],
@@ -209,21 +209,9 @@ const CLOUD_RULES = [
   [/\bovh\b/i, 'OVH'],
   [/\bcontabo\b/i, 'Contabo'],
   [/\brackspace\b/i, 'Rackspace'],
-  [/\bleaseweb\b/i, 'Leaseweb'],
-  [/\bupcloud\b/i, 'UpCloud'],
   [/\bscaleway\b/i, 'Scaleway'],
   [/\bibm\b|\bsoftlayer\b/i, 'IBM Cloud'],
   [/\bzenlayer\b/i, 'Zenlayer'],
-  [/\bracknerd\b/i, 'RackNerd'],
-  [/\bbuyvm\b|\bfrantech\b/i, 'BuyVM'],
-  [/\bgreencloud\b/i, 'GreenCloud'],
-  [/\bhosthatch\b/i, 'HostHatch'],
-  [/\bkamatera\b/i, 'Kamatera'],
-  [/\bnetcup\b/i, 'netcup'],
-  [/\bm247[\s-]*europe\b/i, 'M247 Europe'],
-  [/\bm247\b/i, 'M247'],
-  [/搬瓦工|\bbandwagon\b|\bit7\b/i, 'BandwagonHost'],
-  [/\bmisaka\b/i, 'Misaka'],
   [/\bhurricane[\s-]*electric\b|\bhe\.net\b/i, 'Hurricane Electric'],
   [/\bcogent\b/i, 'Cogent'],
   [/\btelia\b|\barelion\b/i, 'Telia'],
@@ -232,17 +220,13 @@ const CLOUD_RULES = [
   [/\bcloudflare\b/i, 'Cloudflare'],
   [/\bakamai\b/i, 'Akamai'],
   [/\bfastly\b/i, 'Fastly'],
-  // 国内二线云 / IDC
   [/曙光|中科方德|\bsugon\b/i, '曙光云'],
   [/易现实|亿恩科技|\byien\b/i, '亿恩'],
   [/白丝云|\bbagevent\b/i, 'Bagevent'],
-  [/UCloud.*海外|\buc[\s-]*global\b/i, 'UCloud海外'],
   [/光速云|\bguangsu\b/i, '光速云'],
-  [/群晖|\bsynology\b/i, '群晖'],
   [/恒创科技|\bhenghost\b/i, '恒创科技'],
   [/微基智能|\bwiki[\s-]*intel\b/i, '微基智能'],
   [/UU云|\buucloud\b/i, 'UU云'],
-  [/鹏博士电信通|\btongyong\b/i, '鹏博士'],
   [/纵横数据|\bzongheng\b/i, '纵横数据'],
   [/杰瑞云|\bjierui\b/i, '杰瑞云'],
   [/名前智能|\bmingqian\b/i, '名前智能'],
@@ -255,548 +239,16 @@ const CLOUD_RULES = [
   [/美橙互联|\bcndns\b/i, '美橙互联'],
   [/华夏名网|\bsudu\.cn\b/i, '华夏名网'],
   [/数据思维|\bdata[\s-]*think\b/i, '数据思维'],
-  // 只认「无锡 IDC/机房」这类明确机房名，避免 ISP 里的地名（Wuxi）被当成云厂商
   [/江苏无锡IDC|无锡IDC|无锡机房|\bwuxi[\s-]*(?:idc|dc)\b/i, '无锡IDC'],
   [/北京卓望|\bzhuowang\b/i, '卓望'],
   [/云硕|\byunshuo\b/i, '云硕'],
   [/蓝队云|\blandui\b/i, '蓝队云'],
-  // 只认「云南蓝队」品牌名，避免 ISP 里的地名（Yunnan）被当成蓝队云
   [/云南蓝队|\byunnan[\s-]*landui\b/i, '蓝队云'],
   [/浩瀚云|\bhaohan\b/i, '浩瀚云'],
   [/共享云|\bgongxiang\b/i, '共享云'],
-  // 国际主流 VPS / 云
-  [/\bmegaport\b/i, 'Megaport'],
-  [/\bequinix\b/i, 'Equinix'],
-  [/\binterxion\b/i, 'Interxion'],
-  [/\bglobal[\s-]*switch\b/i, 'Global Switch'],
-  [/\btelehouse\b/i, 'Telehouse'],
-  [/\bcore[\s-]*site\b|\bcoresite\b/i, 'CoreSite'],
-  [/\bdigital[\s-]*realty\b/i, 'Digital Realty'],
-  [/\bcyxtera\b/i, 'Cyxtera'],
-  [/\bvantage\b/i, 'Vantage'],
-  [/\bservercentral\b/i, 'ServerCentral'],
-  [/\bdeft\b/i, 'Deft'],
-  [/\bsmartsolutions\b|\bsmarttech\b/i, 'Smarttech'],
-  [/\bcloudSigma\b/i, 'CloudSigma'],
-  [/\bjoypixels\b/i, 'JoyPixels'],
-  [/\bpackethub\b/i, 'PacketHub'],
-  [/\bserverius\b/i, 'Serverius'],
-  [/\btransip\b/i, 'TransIP'],
-  [/\b ByteInternet\b/i, 'ByteInternet'],
-  [/\bworldstream\b/i, 'WorldStream'],
-  [/\bi3d\b/i, 'i3D'],
-  [/\bprivex\b/i, 'Privex'],
-  [/\bnforce\b/i, 'NForce'],
-  [/\bflokiNET\b/i, 'FlokiNET'],
-  [/\b1982hosting\b/i, '1982 Hosting'],
-  [/\bsmart-host\b/i, 'SmartHost'],
-  [/\bhostbrr\b/i, 'HostBrr'],
-  [/\bmyhosti\b/i, 'Hosti'],
-  [/\bdartnode\b/i, 'DartNode'],
-  [/\baeza\b/i, 'Aeza'],
-  [/\bvps\b(?=[\s-]*server\b)/i, 'VPS Server'],
-  [/\bhostinger\b/i, 'Hostinger'],
-  [/\bnamecheap\b/i, 'Namecheap'],
-  [/\bgodaddy\b|\bgd[\s-]*hosts\b/i, 'GoDaddy'],
-  [/\bhostwinds\b/i, 'HostWinds'],
-  [/\bintersever\b/i, 'InterSever'],
-  [/\binterserver\b/i, 'InterServer'],
-  [/\bhostens\b/i, 'Hostens'],
-  [/\bcloudcone\b/i, 'CloudCone'],
-  [/\bspartanhost\b/i, 'Spartan Host'],
-  [/\bhostodo\b/i, 'Hostodo'],
-  [/\bfrantech\b/i, 'Frantech'],
-  [/\bgullo\b/i, 'Gullo'],
-  [/\bnativeplex\b/i, 'Nativeplex'],
-  [/\bserver\.\?farm\b/i, 'Server Farm'],
-  [/\bmemory\s?leak\b/i, 'Memory Leak'],
-  [/\bhosteons\b/i, 'Hosteons'],
-  [/\bsyspok\b/i, 'Syspok'],
-  [/\bmedialocation\b/i, 'MediaLocation'],
-  [/\bhostSlayer\b/i, 'HostSlaye'],
-  [/\bevolvesi\b/i, 'Evolve'],
-  [/\blitespeed\b/i, 'LiteSpeed'],
-  [/\btactical\b/i, 'Tactical'],
-  [/\bvir[$]mach\b/i, 'Virmach'],
-  [/\bcloudpal\b/i, 'CloudPal'],
-  [/\bmegalayer\b/i, 'Megalayer'],
-  [/\bstarrydns\b/i, 'StarryDNS'],
-  [/\bsharktech\b/i, 'Sharktech'],
-  [/\bnpacket\b/i, 'Npacket'],
-  [/\bfly[\s-]*tech\b/i, 'FlyTech'],
-  [/\bhkbn\b/i, 'HKBN'],
-  [/\bhkt\b/i, 'HKT'],
-  [/\bhutchison\b|\b3[\s-]*hk\b/i, '和记电讯'],
-  [/\bsmartone\b|\bsmsc\b/i, 'SmarTone'],
-  [/\bforfone\b/i, 'FORFONE'],
-  [/\bbuyvm\s?vegas\b/i, 'BuyVM'],
-  [/\bmeaculpa\b/i, 'MeaCulpa'],
-  [/\brackcentral\b/i, 'RackCentral'],
-  [/\bracksnail\b/i, 'RackSnail'],
-  [/\bawsxen\b/i, 'AWS Xen'],
-  [/\bmicro([\s-]*)?cloud\b/i, 'MicroCloud'],
-  [/\bservarica\b/i, 'Servarica'],
-  [/\bcloudie\b/i, 'Cloudie'],
-  [/\bxocean\b/i, 'Xocean'],
-  [/\bhax\.co\b/i, 'HAX'],
-  [/\bwoiden\b/i, 'Woiden'],
-  [/\btizix\b/i, 'Tizix'],
-  [/\bnovog\b/i, 'NovoServe'],
-  [/\bnovoserve\b/i, 'NovoServe'],
-  [/\bhostslim\b/i, 'HostSlim'],
-  [/\bsysctl\b/i, 'Sysctl'],
-  [/\bmivps\b/i, 'MIVPS'],
-  [/\binvservers\b/i, 'INVServer'],
-  [/\bvpshosting\b/i, 'VPSHosting'],
-  [/\bipv6\.net\b/i, 'IPv6.net'],
-  [/\bda[\s-]*it\b/i, 'DA IT'],
-  [/\bhon\.?co\b/i, 'HonCo'],
-  [/\bworldcloud\b/i, 'WorldCloud'],
-  [/\bsmartly\b/i, 'Smartly'],
-  [/\balpha[\s-]*vps\b/i, 'AlphaVPS'],
-  [/\bhostens?\b/i, 'Hostens'],
-  [/\btimeweb\b/i, 'Timeweb'],
-  [/\bruvds\b/i, 'RUVDS'],
-  [/\bselectel\b/i, 'Selectel'],
-  [/\bds[\s-]*host\b/i, 'DS Host'],
-  [/\bvdsina\b/i, 'VDSina'],
-  [/\bfirstvds\b/i, 'FirstVDS'],
-  [/\breg\.?ru\b/i, 'REG.RU'],
-  [/\bspaceweb\b/i, 'SpaceWeb'],
-  [/\bcloudvps\b/i, 'CloudVPS'],
-  [/\bitl[\s-]*dog\b/i, 'ITLDC'],
-  [/\bserverius\b/i, 'Serverius'],
-  [/\bserverius\b/i, 'Serverius'],
-  [/\bchosencdn\b/i, 'ChosenCDN'],
-  [/\b3x-?data\b/i, '3X Data'],
-  [/\bvt[a]?r\b/i, 'VTR'],
-  [/\bui?ps\b/i, 'UIPS'],
-  [/\bflysec\b/i, 'FlySec'],
-  [/\bceoge?\b/i, 'Ceog'],
-  [/\bworld4you\b/i, 'World4You'],
-  [/\baxelaris\b/i, 'Axelaris'],
-  [/\bipspace\b/i, 'IPSpace'],
-  [/\bllama\.?id\b/i, 'LlamaID'],
-  [/\bpath\.?net\b/i, 'Path.net'],
-  [/\binterlir\b/i, 'InterLIR'],
-  [/\bipv4\.?gg\b/i, 'IPv4.gg'],
-  [/\bhostvillage\b/i, 'HostVillage'],
-  [/\bcachefly\b/i, 'CacheFly'],
-  [/\bcdn77\b/i, 'CDN77'],
-  [/\bkeycdn\b/i, 'KeyCDN'],
-  [/\bsection\.?io\b/i, 'Section.io'],
-  [/\bcdn[\s-]*networks\b/i, 'CDN Networks'],
-  [/\breblacks\b/i, 'Reblacks'],
-  [/\bquantil\b/i, 'Quantil'],
-  [/\bverizondigital\b/i, 'Edgecast'],
-  [/\bstackpath\b/i, 'StackPath'],
-  [/\bmaxcdn\b/i, 'MaxCDN'],
-  [/\bhighwinds\b/i, 'Highwinds'],
-  [/\blimelight\b/i, 'Limelight'],
-  [/\brev\.?cast\b/i, 'Revc'],
-  [/\bcdn77\b/i, 'CDN77'],
-  [/\bprefer\.?to\b/i, 'PreferTo'],
-  [/\bcloudfloor\b/i, 'Cloudfloor'],
-  [/\bpeering\.?db\b/i, 'PeeringDB'],
-  [/\btebex\b/i, 'Tebex'],
-  [/\bmyloc\b/i, 'myLoc'],
-  [/\bfirst\-?root\b/i, 'First Root'],
-  [/\bhosteurope\b/i, 'Host Europe'],
-  [/\bplusserver\b/i, 'PlusServer'],
-  [/\bmanitu\b/i, 'Manitu'],
-  [/\bdomaingo\b/i, 'DomainGo'],
-  [/\bflynn\b/i, 'Flynn'],
-  [/\bdogado\b/i, 'dogado'],
-  [/\bnetcup\.?de\b/i, 'netcup'],
-  [/\bwebgo\b/i, 'WebGo'],
-  [/\blima-?labs\b/i, 'Lima Labs'],
-  [/\bvar\-?host\b/i, 'VarHost'],
-  [/\bspinach\.?host\b/i, 'Spinach Host'],
-  [/\bhostUnusual\b/i, 'HostUnusual'],
-  [/\bsmarthost\b/i, 'SmartHost'],
-  [/\bhosting\.?uk\b/i, 'Hosting UK'],
-  [/\bkrystal\b/i, 'Krystal'],
-  [/\b20i\b/i, '20i'],
-  [/\bmythic[\s-]*beasts\b/i, 'Mythic Beasts'],
-  [/\bbytemark\b/i, 'Bytemark'],
-  [/\bmicro\.?cloud\b/i, 'MicroCloud'],
-  [/\bclouvids\b/i, 'Clouvids'],
   [/\bionos\b|\b1&1\b/i, 'IONOS'],
-  [/\bhostpoint\b/i, 'Hostpoint'],
-  [/\binfomaniak\b/i, 'Infomaniak'],
-  [/\bprivate[\s-]*layer\b/i, 'Private Layer'],
-  [/\bnutanix\b/i, 'Nutanix'],
-  [/\bopenstack\b/i, 'OpenStack'],
-  [/\bonapp\b/i, 'OnApp'],
-  [/\bsolusvm\b/i, 'SolusVM'],
-  [/\bvirtualizor\b/i, 'Virtualizor'],
-  [/\bproxmox\b/i, 'Proxmox'],
-  [/\bvmware\b/i, 'VMware'],
-  [/\bxen\b(?![\s-]*project\b)/i, 'Xen'],
-  [/\bkubernetes?\b/i, 'Kubernetes'],
-  [/\bdocker\b/i, 'Docker'],
-  [/\bpurplefox\b/i, 'PurpleFox'],
-  [/\bdark\.?host\b/i, 'DarkHost'],
-  [/\bflydata\b/i, 'FlyData'],
-  [/\bnovogara\b/i, 'NovoGara'],
-  [/\bhostiai\b/i, 'Hostiai'],
-  [/\bvpsserver\.?com\b/i, 'VPSServer'],
-  [/\bverpex\b/i, 'Verpex'],
-  [/\bhostarmada\b/i, 'HostArmada'],
-  [/\bgreengeeks\b/i, 'GreenGeeks'],
-  [/\ba2[\s-]*hosting\b/i, 'A2 Hosting'],
-  [/\bsiteground\b/i, 'SiteGround'],
-  [/\bdreamhost\b/i, 'DreamHost'],
-  [/\bhostgator\b/i, 'HostGator'],
-  [/\bbluehost\b/i, 'Bluehost'],
-  [/\bipage\b/i, 'iPage'],
-  [/\bfatcow\b/i, 'FatCow'],
-  [/\bhostmetro\b/i, 'HostMetro'],
-  [/\binmotion\b/i, 'InMotion'],
-  [/\bweb\.?com\b/i, 'Web.com'],
-  [/\behost\b/i, 'eHost'],
-  [/\bscalahosting\b/i, 'ScalaHosting'],
-  [/\bchemicloud\b/i, 'ChemiCloud'],
-  [/\bhostpony\b/i, 'HostPony'],
-  [/\btempest[\s-]*hosting\b/i, 'Tempest Hosting'],
-  [/\bfrostbyte\b/i, 'Frostbyte'],
-  [/\bxd4rker\b/i, 'Xd4rker'],
-  [/\bslice\.?io\b/i, 'Slice.io'],
-  [/\bmelbikomas\b/i, 'Melbikomas'],
-  [/\bzeither\b/i, 'Zeither'],
-  [/\bpq\.?hosting\b/i, 'PQ Hosting'],
-  [/\bhost\.?up\.?tor\b/i, 'HostUpTor'],
-  [/\baeza\b/i, 'Aeza'],
-  [/\bhostbree\b/i, 'HostBree'],
-  [/\bsmartpick\b/i, 'SmartPick'],
-  [/\bvpsmansion\b/i, 'VPSMansion'],
-  [/\bminecraft\.?host\b/i, 'Minecraft Host'],
-  [/\bshock\.?byte\b/i, 'Shockbyte'],
-  [/\bpebblehost\b/i, 'PebbleHost'],
-  [/\bnodecraft\b/i, 'Nodecraft'],
-  [/\bplox\.?host\b/i, 'PloxHost'],
-  [/\bemrys\b/i, 'Emrys'],
-  [/\bkinetic\b/i, 'Kinetic'],
-  [/\bisgenius\b/i, 'IsGenius'],
-  [/\bscan\.?host\b/i, 'ScanHost'],
-  [/\bnova\.?cloud\b/i, 'NovaCloud'],
-  [/\bsydney\.?cloud\b/i, 'SydneyCloud'],
-  [/\bmicrohost\b/i, 'MicroHost'],
-  [/\bvps.?city\b/i, 'VPS.City'],
-  [/\bhostodo\b/i, 'Hostodo'],
-  [/\bspartan[\s-]*host\b/i, 'Spartan Host'],
-  [/\brackwares?\b/i, 'RackWare'],
-  [/\bmerit\.?network\b/i, 'Merit Network'],
-  [/\bwownet\b/i, 'Wownet'],
-  [/\bdatalayer\b/i, 'Datalayer'],
-  [/\bservperso\b/i, 'ServPerso'],
-  [/\bhostbrr\b/i, 'HostBrr'],
-  [/\balpha[al-]*group\b/i, 'AlphaGroup'],
-  [/\bcloudie\b/i, 'Cloudie'],
-  [/\bsnow\.?vps\b/i, 'SnowVPS'],
-  [/\binazuma\b/i, 'Inazuma'],
-  [/\bvalor\.?host\b/i, 'ValorHost'],
-  [/\bsan?car\b/i, 'Sancar'],
-  [/\bgcore.?\w*\b/i, 'Gcore'],
-  [/\bwx\.?no\.?c\b/i, 'WxNoC'],
-  [/\btata[\s-]*communications\b|\btata\b/i, 'Tata'],
-  [/\bpair\.?net\b/i, 'Pair Networks'],
-  [/\biana\b/i, 'IANA'],
-  [/\btoplayer\b/i, 'TopLayer'],
-  [/\bglobalfrag\b/i, 'GlobalFrag'],
-  [/\bfragsys\b/i, 'FragSys'],
-  [/\bspeed\.?wire\b/i, 'SpeedWwire'],
-  [/\bspeedwire\b/i, 'SpeedWire'],
-  [/\bdj\.?retards\b/i, 'DJ Retards'],
-  [/\bzomro\b/i, 'Zomro'],
-  [/\bjava\.?host\b/i, 'JavaHost'],
-  [/\bmircart\b/i, 'Mircart'],
-  [/\bmircarta\b/i, 'Mircarta'],
-  [/\btech\_?\w*\b/i, 'TechHost'],
-  [/\bsy\.?data\.?id\b/i, 'SY Data'],
-  [/\bhofstadter\b/i, 'Hofstadter'],
-  [/\bgrid.?\w*\b/i, 'Grid'],
-  [/\bsnow\.?tom\.?bid\b/i, 'SnowTomBid'],
-  [/\boper\.?cdn\b/i, 'OperCDN'],
-  [/\bcloudflare[\s-]*warp\b/i, 'Cloudflare WARP'],
-  [/\bdeskly\b/i, 'Deskly'],
-  [/\bhostslim\b/i, 'HostSlim'],
-  [/\bvpsserver\b/i, 'VPSServer'],
-  [/\beverhost\b/i, 'EverHost'],
-  [/\bjournalistic\b/i, 'Journalistic'],
-  [/\bvds\.?sh\b/i, 'VDS.sh'],
-  [/\baws\.?direct\b/i, 'AWS Direct'],
-  [/\bterra[\s-]*host\b/i, 'TerraHost'],
-  [/\bcinfu\b/i, 'CINFU'],
-  [/\bcontabo\.?de\b/i, 'Contabo'],
-  [/\bcontabo\.?com\b/i, 'Contabo'],
-  [/\bdsrv\.?in\b/i, 'DSRV'],
-  [/\bpurple\.?cloud\b/i, 'PurpleCloud'],
-  [/\bhostvulse\b/i, 'HostVulse'],
-  [/\bxhost\.?group\b/i, 'XHostGroup'],
-  [/\bRatPro\b/i, 'RatPro'],
-  [/\btrust.?\w*\b/i, 'TrustHost'],
-  [/\bnovog\.?net\b/i, 'NovoG'],
-  [/\bhh\.?host\b/i, 'HH Host'],
-  [/\bhostnubs\b/i, 'HostNubs'],
-  [/\bmaxkupon\b/i, 'MaxKupon'],
-  [/\bshallow\.?vps\b/i, 'ShallowVPS'],
-  [/\bmelon.?\w*\b/i, 'MelonCloud'],
-  [/\bionos\.?cloud\b/i, 'IONOS Cloud'],
-  [/\bhostkey\b/i, 'Hostkey'],
-  [/\bextra[\s-]*vm\b/i, 'ExtraVM'],
-  [/\bx4b\.net\b/i, 'X4B'],
-  [/\bipv6\.?lan\b/i, 'IPv6 LAN'],
-  [/\bvpsbg\b/i, 'VPSBG'],
-  [/\bbalticserver\b/i, 'Baltic Servers'],
-  [/\bzomro\.?com\b/i, 'Zomro'],
-  [/\bflokinet\b/i, 'FlokiNET'],
-  [/\bhostvenom\b/i, 'HostVenom'],
-  [/\blightnode\b/i, 'LightNode'],
-  [/\bdo\.?host\b/i, 'DoHost'],
-  [/\bcyan\.?node\b/i, 'CyanNode'],
-  [/\bbluevps\b/i, 'BlueVPS'],
-  [/\bmacloud\b/i, 'MA Cloud'],
-  [/\bcloudzi\b/i, 'CloudZi'],
-  [/\bhostens\.?com\b/i, 'Hostens'],
-  [/\bipserver\b/i, 'IPServer'],
-  [/\bnoc\.?org\b/i, 'NOC.org'],
-  [/\bclickcloud\b/i, 'ClickCloud'],
-  [/\bhyperfilter\b/i, 'HyperFilter'],
-  [/\bshockvps\b/i, 'ShockVPS'],
-  [/\bfly[\s-]*host\b/i, 'FlyHost'],
-  [/\bnovixel\b/i, 'Novixel'],
-  [/\bzenex\b/i, 'Zenex'],
-  [/\bvpsag\b/i, 'VPSAG'],
-  [/\bntt\.?com\b/i, 'NTT'],
-  [/\bgnux\.?cn\b/i, 'GNUX'],
-  [/\bgetarla\b/i, 'Getarla'],
-  [/\bhax\.?co\b/i, 'HAX'],
-  [/\bwoiden\.?com\b/i, 'Woiden'],
-  [/\bsmartvalue\b/i, 'SmartValue'],
-  [/\bhostslayer\b/i, 'HostSlaye'],
-  [/\bkata[\s-]*cloud\b/i, 'KataCloud'],
-  [/\bflytech\.?world\b/i, 'FlyTech'],
-  [/\bfly[\s-]*tech\.?world\b/i, 'FlyTech'],
-  [/\bhostule\b/i, 'Hostule'],
-  [/\bhost-?eons\b/i, 'Hosteons'],
-  [/\bhosteons\.?com\b/i, 'Hosteons'],
-  [/\bcloud\.?idc\.?flex\b/i, 'CloudIDC'],
-  [/\bhostb\.?in\b/i, 'HostB'],
-  [/\bsam[\s-]*williams\b/i, 'Sam Williams'],
-  [/\bnovixel\.?com\b/i, 'Novixel'],
-  [/\bpurplefox\.?org\b/i, 'PurpleFox'],
-  [/\bmc\.?host\b/i, 'MCHost'],
-  [/\bworldstream\.?nl\b/i, 'WorldStream'],
-  [/\bnforce\.?com\b/i, 'NForce'],
-  [/\bserverius\.?net\b/i, 'Serverius'],
-  [/\btransip\.?nl\b/i, 'TransIP'],
-  [/\bm247\.?com\b/i, 'M247'],
-  [/\bm247\.?eu\b/i, 'M247'],
-  [/\bpath\.?net\b/i, 'Path.net'],
-  [/\bhostslim\.?com\b/i, 'HostSlim'],
-  [/\btechland\b/i, 'TechLand'],
-  [/\bclouvider\b/i, 'Clouvider'],
-  [/\bfnf\.?uk\b/i, 'FnF UK'],
-  [/\bvelia\.?net\b/i, 'Velia'],
-  [/\bvelianet\b/i, 'Velia'],
-  [/\bchoopa\.?com\b/i, 'Choopa'],
-  [/\bvultr[\s-]*holdings\b/i, 'Vultr'],
-  [/\bconstant\.?com\b/i, 'Constant'],
-  [/\bsyosetu\b/i, 'Syosetu'],
-  [/\bproofplay\b/i, 'ProofPlay'],
-  [/\bhostinc\.?nl\b/i, 'HostInc'],
-  [/\bworld4you\.?at\b/i, 'World4You'],
-  [/\baxelaris\.?com\b/i, 'Axelaris'],
-  [/\bmegaport\.?com\b/i, 'Megaport'],
-  [/\bix\.?lu\b/i, 'IX-LU'],
-  [/\bluxvps\b/i, 'LuxVPS'],
-  [/\bfr\.?net\b/i, 'FR.net'],
-  [/\bscaleway\.?com\b/i, 'Scaleway'],
-  [/\bonline\.?net\b/i, 'Online.net'],
-  [/\bscale\.?dyn\.?com\b/i, 'Scaleway'],
-  [/\bdedibox\b/i, 'Dedibox'],
-  [/\bproxgroup\b/i, 'Proxgroup'],
-  [/\bhost\.?vps\.?fr\b/i, 'HostVPS FR'],
-  [/\bservperso\.?com\b/i, 'ServPerso'],
-  [/\bkimsufi\b/i, 'Kimsufi'],
-  [/\bsoyoustart\b/i, 'So you Start'],
   [/\bovh[\s-]*cloud\b/i, 'OVHcloud'],
-  [/\brunabove\b/i, 'RunAbove'],
-  [/\bgravelines\b/i, 'OVH Gravelines'],
-  [/\bnumlog\b/i, 'Numlog'],
-  [/\bgandi\b/i, 'Gandi'],
-  [/\bonline\.?fr\b/i, 'Online.fr'],
-  [/\bpulseheberg\b/i, 'PulseHeberg'],
-  [/\bfirstheberg\b/i, 'FirstHeberg'],
-  [/\bdamour\.?io\b/i, 'Damour.io'],
-  [/\bex2\.?com\b/i, 'EX2'],
-  [/\bplanethoster\b/i, 'PlanetHoster'],
-  [/\bpanelbox\b/i, 'Panelbox'],
-  [/\bcanadianwebhosting\b/i, 'Canadian Web Hosting'],
-  [/\bwhc\.?ca\b/i, 'WHC'],
-  [/\bcloudatcost\b/i, 'CloudatCost'],
-  [/\bbunny\.?net\b/i, 'BunnyCDN'],
-  [/\btribal[\s-]*football\b/i, 'Tribal Football'],
-  [/\bhetzner\.?de\b/i, 'Hetzner'],
-  [/\bhetzner\.?com\b/i, 'Hetzner'],
-  [/\brobot\.?hetzner\b/i, 'Hetzner'],
-  [/\bstrato\b/i, 'Strato'],
-  [/\bnetcup\.?com\b/i, 'netcup'],
-  [/\bhosteurope\.?de\b/i, 'Host Europe'],
-  [/\bdogado\.?de\b/i, 'dogado'],
-  [/\bmyloc\.?de\b/i, 'myLoc'],
-  [/\bdatalix\b/i, 'Datalix'],
-  [/\bspeedwire\.?de\b/i, 'SpeedWire'],
-  [/\beez?\b(?=\.)/i, 'EE'],
-  [/\bserverflex\b/i, 'ServerFlex'],
-  [/\bnetfoundry\b/i, 'NetFoundry'],
-  [/\buxuy\b/i, 'UXUY'],
-  [/\bhostbrr\.?com\b/i, 'HostBrr'],
-  [/\bcontabo\.?us\b/i, 'Contabo'],
-  [/\bperformive\b/i, 'Perforative'],
-  [/\bperformive\.?com\b/i, 'Performive'],
-  [/\bzenlayer\.?com\b/i, 'Zenlayer'],
-  [/\bpebblehost\.?com\b/i, 'PebbleHost'],
-  [/\bcloudfanatic\b/i, 'CloudFanatic'],
-  [/\bdartnode\.?com\b/i, 'DartNode'],
-  [/\bmochi\.?host\b/i, 'MochiHost'],
-  [/\baeza\.?io\b/i, 'Aeza'],
-  [/\bhostbree\.?com\b/i, 'HostBree'],
-  [/\bracknerd\.?com\b/i, 'RackNerd'],
-  [/\bhostodo\.?com\b/i, 'Hostodo'],
-  [/\bintersever\.?com\b/i, 'InterServer'],
-  [/\binterserver\.?net\b/i, 'InterServer'],
-  [/\bhostwindsn?\b/i, 'HostWinds'],
-  [/\bcloudcone\.?com\b/i, 'CloudCone'],
-  [/\bmegaprovider\b/i, 'MegaProvider'],
-  [/\bhostplay\b/i, 'HostPlay'],
-  [/\bhostplay\.?com\b/i, 'HostPlay'],
-  [/\bmivps\.?org\b/i, 'MIVPS'],
-  [/\bserverica\b/i, 'Serverica'],
-  [/\bvevida\b/i, 'Vevida'],
-  [/\bcloud\.?fi\b/i, 'Cloud.fi'],
-  [/\bhetzner\.?fi\b/i, 'Hetzner'],
-  [/\bupcloud\.?com\b/i, 'UpCloud'],
-  [/\bupcloud\.?fi\b/i, 'UpCloud'],
-  [/\bhostkey\.?ru\b/i, 'Hostkey'],
-  [/\bruvds\.?com\b/i, 'RUVDS'],
-  [/\btimeweb\.?com\b/i, 'Timeweb'],
-  [/\btimeweb\.?cloud\b/i, 'Timeweb'],
-  [/\bselectel\.?ru\b/i, 'Selectel'],
-  [/\bvdsina\.?com\b/i, 'VDSina'],
-  [/\bfirstvds\.?ru\b/i, 'FirstVDS'],
-  [/\bregru\.?ru\b/i, 'REG.RU'],
-  [/\bmasterhost\b/i, 'Masterhost'],
-  [/\bhotblocks\b/i, 'HotBlocks'],
-  [/\bqe\.?cloud\b/i, 'QE Cloud'],
-  [/\bhost-?slim\b/i, 'HostSlim'],
-  [/\bgrid\.?services\b/i, 'Grid Services'],
-  [/\bgrid\.?cloud\b/i, 'Grid Cloud'],
-  [/\bmelbikomas\.?eu\b/i, 'Melbikomas'],
-  [/\bzomro\.?net\b/i, 'Zomro'],
-  [/\bbalticserver\.?eu\b/i, 'Baltic Servers'],
-  [/\bvpsbg\.?eu\b/i, 'VPSBG'],
-  [/\bbt\.?hu\b/i, 'BT Hungary'],
-  [/\bmaghreb\.?cc\b/i, 'MaghrebCC'],
-  [/\bservarica\.?com\b/i, 'Servarica'],
-  [/\bno\.?host\b/i, 'NO Host'],
-  [/\bnetz\.?tion\b/i, 'NetzTion'],
-  [/\bcloudsilicon\b/i, 'CloudSilicon'],
-  [/\bathens?\.?dc\b/i, 'Athens DC'],
-  [/\bhostdare\b/i, 'HostDare'],
-  [/\bthe\.?storages\b/i, 'TheStorages'],
-  [/\brackdog\b/i, 'RackDog'],
-  [/\bsmartpick\.?net\b/i, 'SmartPick'],
-  [/\bhi[\s-]*velocity\b/i, 'HiVelocity'],
-  [/\bwebair\b/i, 'Webair'],
-  [/\bcolocrossing\b/i, 'ColoCrossing'],
-  [/\bbuyshared\b/i, 'BuyShared'],
-  [/\bcoloc[\s-]*america\b/i, 'ColoAmerica'],
-  [/\b123systems\b/i, '123systems'],
-  [/\bhosthatch\.?com\b/i, 'HostHatch'],
-  [/\bfrantech\.?ca\b/i, 'Frantech'],
-  [/\bbuyvm\.?net\b/i, 'BuyVM'],
-  [/\bramnode\b/i, 'Ramnode'],
-  [/\bhostodo\b/i, 'Hostodo'],
-  [/\bflare\.?host\b/i, 'FlareHost'],
-  [/\bthrust\.?vps\b/i, 'ThrustVPS'],
-  [/\bnerdbytes\b/i, 'NerdBytes'],
-  [/\bwiredtree\b/i, 'WiredTree'],
-  [/\blinuxtech\b/i, 'LinuxTech'],
-  [/\bmaple[\s-]*hosting\b/i, 'Maple Hosting'],
-  [/\bcloudvantage\b/i, 'CloudVantage'],
-  [/\bprivate\.?one\b/i, 'PrivateONE'],
-  [/\btor\.?cloud\b/i, 'TorCloud'],
-  [/\bcologuard\b/i, 'Cologuard'],
-  [/\bhostmist\b/i, 'HostMist'],
-  [/\bsmart[al-]*server\b/i, 'SmartServer'],
-  [/\bsmartserver\.?ca\b/i, 'SmartServer'],
-  [/\bping?\s?host\b/i, 'PingHost'],
-  [/\bwaat\.?eu\b/i, 'Waat'],
-  [/\bnjalla\b/i, 'Njalla'],
-  [/\b1982[\s-]*hosting\b/i, '1982 Hosting'],
-  [/\bprgmr\b/i, 'Prgmr'],
-  [/\bhostmist\.?com\b/i, 'HostMist'],
-  [/\blinux\.?host\b/i, 'Linux Host'],
-  [/\bhex\.?tier\b/i, 'HexTier'],
-  [/\bsmartpick\.?io\b/i, 'SmartPick'],
-  [/\bvpshosting\.?pl\b/i, 'VPSHosting'],
-  [/\bhostow\.?pl\b/i, 'HostOW'],
-  [/\bstat\.?pl\b/i, 'Stat.pl'],
-  [/\bhostow\.?pl\b/i, 'HostOW'],
-  [/\bmikrus\b/i, 'Mikr.us'],
-  [/\bnetart\b/i, 'Netart'],
-  [/\bnazwa\.?pl\b/i, 'Nazwa.pl'],
-  [/\bhome\.?pl\b/i, 'Home.pl'],
-  [/\bcali\.?net\b/i, 'Cali.net'],
-  [/\bhosterbox\b/i, 'Hosterbox'],
-  [/\bwannafreez\b/i, 'WannaFreeze'],
-  [/\bcleanbrowsing\b/i, 'CleanBrowsing'],
-  [/\bhopone\b/i, 'HopOne'],
-  [/\binternal[\s-]*defence\b/i, 'Internal Defence'],
-  [/\brazor[\s-]*host\b/i, 'Razor Host'],
-  [/\bvoz.[\s-]*living\b/i, 'VoZ Living'],
-  [/\bsmartly\.?io\b/i, 'Smartly'],
-  [/\bhivecell\b/i, 'HiveCell'],
-  [/\bignotus\b/i, 'Ignotus'],
-  [/\bworldstream\.?com\b/i, 'WorldStream'],
-  [/\btechland\.?nl\b/i, 'TechLand'],
-  [/\bpurple\.?cloud\b/i, 'PurpleCloud'],
-  [/\bfly[\s-]*data\b/i, 'FlyData'],
-  [/\bxetux\b/i, 'XeTux'],
-  [/\bmost?.?host\b/i, 'MostHost'],
-  [/\bfly\.?net\b/i, 'Fly.net'],
-  [/\bpurplefox\.?host\b/i, 'PurpleFox'],
-  [/\bxetux\.?com\b/i, 'XeTux'],
-  [/\bmerit\.?edu\b/i, 'Merit'],
-  [/\bgen\\.?[xX]\b/i, 'GenX'],
-  [/\balpha[\s-]*vps\.?eu\b/i, 'AlphaVPS'],
-  [/\bhost-?eons\b/i, 'Hosteons'],
-  [/\bstatic\.?host\b/i, 'StaticHost'],
-  [/\bbthost\.?fi\b/i, 'BT Hosting'],
-  [/\bm247[\s-]*europe\b/i, 'M247 Europe'],
-  [/\bm247[\s-]*limited\b/i, 'M247'],
-  [/\bsydata\.?eu\b/i, 'SY Data'],
-  [/\bcloudro\.?host\b/i, 'Cloudro'],
-  [/\bpath\.?net\b/i, 'Path.net'],
-  [/\bgo\.?dark\b/i, 'GoDark'],
-  [/\bgo\.?dark\b/i, 'GoDark'],
-  [/\bproofplay\.?uk\b/i, 'ProofPlay'],
-  [/\bmarcobardigli\b/i, 'MarcoBardigli'],
-  [/\bmelbikomas\.?com\b/i, 'Melbikomas'],
-  [/\bhostslim\.?nl\b/i, 'HostSlim'],
-  [/\btechland\.?host\b/i, 'TechLand'],
-  [/\bpreconfigure\b/i, 'Preconfigure'],
-  [/\bsmartpick\.?com\b/i, 'SmallPick'],
-  [/\bhostslayer\.?com\b/i, 'HostSlaye'],
-  [/\bje\.?host\b/i, 'JE Host'],
-  [/\bflight[\s-]*sim\.?host\b/i, 'FlightSimHost'],
-  [/\bhostslim\.?eu\b/i, 'HostSlim'],
-  // 国际酒店/地产类常见托管误报收口（按 isp 常见字符串）
-  [/\bmarriott\b/i, 'Marriott'],
-  [/\bhilton\b/i, 'Hilton'],
-  [/\bhyatt\b/i, 'Hyatt'],
+  [/\bbunnycdn\b|\bbunny\.?net\b/i, 'BunnyCDN'],
 ]
 
 const CN_ISP_RULES = [
@@ -847,6 +299,13 @@ const IPAPI_FIELDS = 'status,message,query,country,countryCode,city,regionName,i
 const IPAPI_BATCH_URL = 'http://ip-api.com/batch'
 const IPAPI_SINGLE_URL = 'http://ip-api.com/json/{{server}}'
 const DOH_DEFAULT_URL = 'https://dns.alidns.com/resolve'
+// 容器环境可用的两个备用 DoH：自建 DoH（仅 RFC8484 wireformat）+ 公共 JSON DoH
+const DOH_FALLBACK_URLS = [
+  'https://e6668167.new.tg/dns-query',
+  'https://doh.seby.io/dns-query',
+]
+// 备用 HTTP DNS（DNSPod）：DoH 全部不可用或遇到分线解析无 A 记录时兜底
+const DNS_HTTP_FALLBACK_URL = 'http://119.29.29.29/d?type=A&dn={{domain}}'
 const USER_AGENT = 'Sub-Store-Entrance-ISP-Checker/3.0'
 // 429 / 配额退避预算：整次 operator 共享累计上限，避免脚本长时间挂起
 const MAX_429_RETRIES = 2 // 单个请求最多重试次数
@@ -879,6 +338,16 @@ async function operator(proxies = [], targetPlatform, context) {
 
   const dnsEnabled = customApi ? false : bool(args.dns, true)
   const dohUrl = String(args.doh || DOH_DEFAULT_URL)
+  const dohEnabled = dnsEnabled && !/^(off|none|false|0)$/i.test(dohUrl)
+  // doh_fallback=true 启用内置两个备用 DoH；也可用 doh_fallbacks 传逗号分隔 URL 自定义
+  const customDohFallbacks = args.doh_fallbacks == null ? '' : String(args.doh_fallbacks).trim()
+  const dohFallbacks = (customDohFallbacks
+    ? customDohFallbacks.split(/[\s,]+/).map(item => item.trim())
+    : bool(args.doh_fallback, false) ? DOH_FALLBACK_URLS : []
+  ).filter(item => /^https?:\/\//i.test(item))
+  // dns_fallback=true 使用内置 DNSPod HTTP DNS；也支持带 {{domain}} 占位符的自定义 URL
+  const dnsFallbackRaw = args.dns_fallback == null ? '' : String(args.dns_fallback).trim()
+  const dnsFallback = /^(true|1|yes|on|default)$/i.test(dnsFallbackRaw) ? DNS_HTTP_FALLBACK_URL : dnsFallbackRaw
 
   const cacheEnabled = bool(args.cache, true) && !!cache
   const cacheTtl = int(args.cache_ttl, 300, 60, 2592000) * 1000
@@ -938,7 +407,7 @@ async function operator(proxies = [], targetPlatform, context) {
     if (dnsEnabled) {
       const domains = pendingList.filter(t => !isIP(t))
       if (domains.length) {
-        $.info(`[DNS] 用 DoH 解析 ${domains.length} 个域名入口（${dohUrl}）`)
+        $.info(`[DNS] 解析 ${domains.length} 个域名入口（${dohEnabled ? `DoH ${dohUrl}` : '备用 DNS'}${dnsFallback ? (dohEnabled ? '，失败后回退备用 DNS' : '') : ''}）`)
         await pool(domains, concurrency, async domain => {
           try {
             const ip = await resolveDoh(domain)
@@ -1072,42 +541,180 @@ async function operator(proxies = [], targetPlatform, context) {
   }
 
   async function resolveDoh(domain) {
-    const key = `isp-flag:doh:${hash(dohUrl)}:${domain}`
+    const dohEndpoints = (dohEnabled ? [dohUrl] : []).concat(dohFallbacks)
+    const key = `isp-flag:dns:${hash(`${dohEndpoints.join('|')}|${dnsFallback}`)}:${domain}`
     const cached = cacheStore.get(key)
     if (typeof cached === 'string' && cached) return cached
-    const url = `${dohUrl}${dohUrl.includes('?') ? '&' : '?'}name=${encodeURIComponent(domain)}&type=A`
-    const attempts = Math.max(1, retries + 1)
     let lastError
-    for (let attempt = 0; attempt < attempts; attempt++) {
-      if (attempt > 0) await $.wait(300 * attempt)
-      try {
-        const res = await $.http.get({ url, timeout, headers: { 'user-agent': USER_AGENT, accept: 'application/dns-json' } })
-        stats.dns++
-        const status = Number(res?.statusCode ?? res?.status ?? 0)
-        if (status && (status < 200 || status >= 300)) throw new Error(`HTTP ${status}`)
-        const data = parseJson(res)
-        if (!data || typeof data !== 'object') throw new Error('DoH 返回内容不是 JSON')
-        const answers = Array.isArray(data.Answer) ? data.Answer : []
-        const ips = []
-        for (const answer of answers) {
-          const value = String(answer && answer.data != null ? answer.data : '')
-          if (isIPv4(value)) ips.push(value)
+
+    if (dohFallbacks.length) {
+      // 配置了备用 DoH：所有 DoH 同时查询，谁先返回可用 A 记录就用谁
+      if (dohEndpoints.length) {
+        try {
+          const result = await raceDoh(domain, dohEndpoints, Math.min(timeout, 3000))
+          if (result.endpoint !== dohUrl) {
+            $.info(`[DNS] ${domain} 由备用 DoH 解析到 ${result.ip}（${result.endpoint}）`)
+          }
+          if (typeof cached === 'string' && cached && cached !== result.ip) {
+            $.info(`[DNS] ${domain} 入口 IP 漂移: ${cached} -> ${result.ip}`)
+          }
+          cacheStore.set(key, result.ip, cacheTtl)
+          return result.ip
+        } catch (error) {
+          lastError = error
         }
-        if (!ips.length) throw new Error(`DoH 无 A 记录（Status=${data.Status === undefined ? '?' : data.Status}）`)
-        ips.sort(compareIPv4)
-        const ip = ips[0]
-        // 与上次缓存不一致时提示入口 IP 漂移
+      }
+    } else if (dohEnabled) {
+      const url = `${dohUrl}${dohUrl.includes('?') ? '&' : '?'}name=${encodeURIComponent(domain)}&type=A`
+      const attempts = Math.max(1, retries + 1)
+      for (let attempt = 0; attempt < attempts; attempt++) {
+        if (attempt > 0) await $.wait(300 * attempt)
+        try {
+          const res = await $.http.get({ url, timeout, headers: { 'user-agent': USER_AGENT, accept: 'application/dns-json' } })
+          stats.dns++
+          const status = Number(res?.statusCode ?? res?.status ?? 0)
+          if (status && (status < 200 || status >= 300)) throw new Error(`HTTP ${status}`)
+          const data = parseJson(res)
+          if (!data || typeof data !== 'object') throw new Error('DoH 返回内容不是 JSON')
+          const answers = Array.isArray(data.Answer) ? data.Answer : []
+          const ips = []
+          for (const answer of answers) {
+            const value = String(answer && answer.data != null ? answer.data : '')
+            if (isIPv4(value)) ips.push(value)
+          }
+          if (!ips.length) throw new Error(`DoH 无 A 记录（Status=${data.Status === undefined ? '?' : data.Status}）`)
+          ips.sort(compareIPv4)
+          const ip = ips[0]
+          // 与上次缓存不一致时提示入口 IP 漂移
+          if (typeof cached === 'string' && cached && cached !== ip) {
+            $.info(`[DNS] ${domain} 入口 IP 漂移: ${cached} -> ${ip}`)
+          }
+          cacheStore.set(key, ip, cacheTtl)
+          return ip
+        } catch (error) {
+          lastError = error
+        }
+      }
+    }
+    // DoH 全部失败（含分线域名无 A 记录）时的可选兜底：HTTP DNS API
+    if (dnsFallback) {
+      try {
+        const ip = await resolveHttpDns(domain)
+        $.info(`[DNS] ${domain} DoH 未拿到结果，备用 HTTP DNS 解析到 ${ip}`)
         if (typeof cached === 'string' && cached && cached !== ip) {
           $.info(`[DNS] ${domain} 入口 IP 漂移: ${cached} -> ${ip}`)
         }
         cacheStore.set(key, ip, cacheTtl)
         return ip
       } catch (error) {
-        lastError = error
+        lastError = new Error(`${dohEndpoints.length ? msg(lastError || 'DoH 解析失败') + '；' : ''}备用 DNS 失败: ${msg(error)}`)
       }
     }
     // 失败不写缓存（避免负缓存放大写入，也让下一轮能重新解析）
-    throw lastError || new Error('DoH 解析失败')
+    throw lastError || new Error(dohEndpoints.length ? 'DoH 解析失败' : '未启用可用的 DNS 解析方式')
+  }
+
+  async function raceDoh(domain, endpoints, requestTimeout) {
+    return await new Promise((resolve, reject) => {
+      let remaining = endpoints.length
+      let lastError
+      for (const endpoint of endpoints) {
+        queryDohEndpoint(endpoint, domain, requestTimeout).then(ip => {
+          resolve({ ip, endpoint })
+        }).catch(error => {
+          lastError = error
+          remaining--
+          if (remaining === 0) reject(lastError || new Error('所有 DoH 均解析失败'))
+        })
+      }
+    })
+  }
+
+  async function queryDohEndpoint(endpoint, domain, requestTimeout = timeout) {
+    let jsonError
+    try {
+      const url = `${endpoint}${endpoint.includes('?') ? '&' : '?'}name=${encodeURIComponent(domain)}&type=A`
+      const res = await $.http.get({ url, timeout: requestTimeout, headers: { 'user-agent': USER_AGENT, accept: 'application/dns-json' } })
+      stats.dns++
+      const status = Number(res?.statusCode ?? res?.status ?? 0)
+      if (status && (status < 200 || status >= 300)) throw new Error(`HTTP ${status}`)
+      const data = parseJson(res)
+      if (!data || typeof data !== 'object') throw new Error('DoH 返回内容不是 JSON')
+      const answers = Array.isArray(data.Answer) ? data.Answer : []
+      const ips = []
+      for (const answer of answers) {
+        const value = String(answer && answer.data != null ? answer.data : '')
+        if (isIPv4(value)) ips.push(value)
+      }
+      if (!ips.length) throw new Error(`DoH 无 A 记录（Status=${data.Status === undefined ? '?' : data.Status}）`)
+      ips.sort(compareIPv4)
+      return ips[0]
+    } catch (error) {
+      jsonError = error
+    }
+    // 仅当 JSON API 被该端点拒绝/返回非 JSON 时再尝试 RFC8484 wireformat；
+    // 超时或已明确无 A 记录就不重复等一次
+    const jsonMessage = msg(jsonError)
+    if (!/^(HTTP 4\d\d\b|DoH 返回内容不是 JSON)/.test(jsonMessage)) throw jsonError
+    try {
+      return await queryWireDoh(endpoint, domain, requestTimeout)
+    } catch (wireError) {
+      throw new Error(`${jsonMessage}；wireformat 失败: ${msg(wireError)}`)
+    }
+  }
+
+  async function queryWireDoh(endpoint, domain, requestTimeout = timeout) {
+    const query = encodeDnsQuery(domain)
+    const encoded = query.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+    const url = `${endpoint}${endpoint.includes('?') ? '&' : '?'}dns=${encoded}`
+    const res = await $.http.get({
+      url,
+      timeout: requestTimeout,
+      headers: { 'user-agent': USER_AGENT, accept: 'application/dns-message' },
+      encoding: null,
+      'binary-mode': true,
+    })
+    stats.dns++
+    const status = Number(res?.statusCode ?? res?.status ?? 0)
+    if (status && (status < 200 || status >= 300)) throw new Error(`HTTP ${status}`)
+    const raw = res?.bodyBytes ?? res?.body ?? res?.data ?? res
+    const ips = parseDnsARecords(raw)
+    if (!ips.length) throw new Error('wireformat DoH 无 A 记录')
+    ips.sort(compareIPv4)
+    return ips[0]
+  }
+
+  async function resolveHttpDns(domain) {
+    if (!/\{\{\s*(domain|name)\s*\}\}/.test(dnsFallback)) {
+      throw new Error('dns_fallback 必须包含 {{domain}} 占位符')
+    }
+    const url = dnsFallback.replace(/\{\{\s*(domain|name)\s*\}\}/g, encodeURIComponent(domain))
+    const res = await $.http.get({ url, timeout, headers: { 'user-agent': USER_AGENT } })
+    stats.dns++
+    const status = Number(res?.statusCode ?? res?.status ?? 0)
+    if (status && (status < 200 || status >= 300)) throw new Error(`HTTP ${status}`)
+    const raw = res?.body ?? res?.data ?? res
+    const text = typeof raw === 'string' ? raw : ''
+    const data = typeof raw === 'object' && raw ? raw : parseJson({ body: text })
+    const ips = []
+    const push = value => {
+      const item = String(value == null ? '' : value).trim().replace(/^"|"$/g, '')
+      if (isIPv4(item)) ips.push(item)
+    }
+    if (Array.isArray(data)) {
+      for (const entry of data) push(entry && typeof entry === 'object' ? entry.data ?? entry.ip ?? entry : entry)
+    } else if (data && typeof data === 'object') {
+      if (Array.isArray(data.Answer)) for (const answer of data.Answer) push(answer && answer.data)
+      if (Array.isArray(data.ips)) for (const value of data.ips) push(value)
+      if (data.ip != null) push(data.ip)
+      if (data.data != null) push(data.data)
+    }
+    if (!ips.length && text) {
+      for (const part of text.trim().split(/[;,\s]+/)) push(part)
+    }
+    if (!ips.length) throw new Error('备用 DNS 无 A 记录')
+    ips.sort(compareIPv4)
+    return ips[0]
   }
 
   async function queryBatch(ips) {
@@ -1591,6 +1198,65 @@ function parseJson(res) {
   } catch (_) {
     return null
   }
+}
+
+function encodeDnsQuery(domain) {
+  const labels = String(domain || '').replace(/\.$/, '').split('.').filter(Boolean)
+  const chunks = [Buffer.from([0x1a, 0x2b, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])]
+  for (const label of labels) {
+    const bytes = Buffer.from(label, 'utf8')
+    if (!bytes.length || bytes.length > 63) throw new Error('域名标签长度无效')
+    chunks.push(Buffer.from([bytes.length]), bytes)
+  }
+  chunks.push(Buffer.from([0x00, 0x00, 0x01, 0x00, 0x01]))
+  return Buffer.concat(chunks)
+}
+
+function parseDnsARecords(input) {
+  const msg = Buffer.isBuffer(input) ? input : Buffer.from(input || [])
+  if (msg.length < 12) throw new Error('DNS 响应长度不足')
+  const rcode = msg.readUInt16BE(2) & 0x000f
+  if (rcode !== 0) throw new Error(`DNS 响应状态码 ${rcode}`)
+  const qd = msg.readUInt16BE(4)
+  const an = msg.readUInt16BE(6)
+  let offset = 12
+  const skipName = () => {
+    let guard = 0
+    while (offset < msg.length) {
+      const len = msg[offset]
+      if (len === 0) {
+        offset += 1
+        return
+      }
+      if ((len & 0xc0) === 0xc0) {
+        offset += 2
+        return
+      }
+      offset += len + 1
+      if (++guard > 128) throw new Error('DNS 响应域名过长')
+    }
+    throw new Error('DNS 响应不完整')
+  }
+  for (let i = 0; i < qd; i++) {
+    skipName()
+    offset += 4
+  }
+  const ips = []
+  for (let i = 0; i < an; i++) {
+    skipName()
+    if (offset + 10 > msg.length) throw new Error('DNS 响应不完整')
+    const type = msg.readUInt16BE(offset)
+    const klass = msg.readUInt16BE(offset + 2)
+    const rdlen = msg.readUInt16BE(offset + 8)
+    const start = offset + 10
+    offset = start + rdlen
+    if (offset > msg.length) throw new Error('DNS 响应不完整')
+    if (type === 1 && klass === 1 && rdlen === 4) {
+      const ip = `${msg[start]}.${msg[start + 1]}.${msg[start + 2]}.${msg[start + 3]}`
+      if (isIPv4(ip)) ips.push(ip)
+    }
+  }
+  return ips
 }
 
 function header(res, key) {
